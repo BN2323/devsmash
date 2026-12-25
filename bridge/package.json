@@ -1,0 +1,12 @@
+{
+  "name": "bridge",
+  "publisher": "dev-studio",
+  "displayName": "DevSmash",
+  "description": "Lets DevSmash open files and run commands in this window.",
+  "version": "1.0.3",
+  "engines": { "vscode": "^1.80.0" },
+  "extensionKind": ["workspace"],
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "main": "./extension.js"
+}

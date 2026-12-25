@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DevSmash">
+<rect x="0" y="0" width="512" height="512" rx="112" fill="#15233b"/>
+<rect x="96" y="96" width="144" height="144" rx="24" fill="#f3f6f4"/>
+<rect x="96" y="272" width="144" height="144" rx="24" fill="#f3f6f4"/>
+<path d="M296 96A120 120 0 0 1 416 216A24 24 0 0 1 392 240H296A24 24 0 0 1 272 216V120A24 24 0 0 1 296 96Z" fill="#ffcf4a"/>
+<path d="M296 416A120 120 0 0 0 416 296A24 24 0 0 0 392 272H296A24 24 0 0 0 272 296V392A24 24 0 0 0 296 416Z" fill="#f3f6f4"/>
+</svg>

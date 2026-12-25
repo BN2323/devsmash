@@ -1,0 +1,54 @@
+{
+  "name": "devsmash",
+  "productName": "DevSmash",
+  "version": "2.4.0",
+  "description": "Your team of AI devs: a 3D studio where every dev is a Claude Code subagent",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "build:3d": "esbuild scene/stage.js --bundle --minify --format=iife --outfile=src/stage.js",
+    "installer": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  },
+  "author": "Ben",
+  "build": {
+    "appId": "app.devsmash.desktop",
+    "asar": false,
+    "files": [
+      "*.js",
+      "src/**",
+      "skills/**",
+      "bridge/**",
+      "licenses/**",
+      "package.json",
+      "claude-settings.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "createDesktopShortcut": "always",
+      "artifactName": "DevSmash-Setup.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
+  }
+}
