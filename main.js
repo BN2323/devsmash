@@ -284,6 +284,7 @@ handle('terminal', (session, engine) => terminal(/^[\w-]{8,80}$/.test(session ||
 handle('toolSignIn', id => terminal(engines.typed(id)));
 handle('tools', () => ({ list: engines.list(), keys: engines.savedKeys() }));
 handle('toolModels', (id, fresh) => engines.models(id, fresh));
+handle('toolState', id => engines.state(id));
 handle('toolKey', (id, value) => engines.setKey(id, value));
 handle('toolAdd', (name, command) => engines.addTool(name, command));
 handle('toolRemove', id => { if (running.size) throw new Error('Wait for the devs to finish first.'); engines.removeTool(id); });

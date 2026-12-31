@@ -71,7 +71,7 @@ function drawWelcome() {
   if (!data.project) return box.replaceChildren(brand, crowd, el('h1', { textContent: data.projects.length ? 'Your projects' : 'What are you building?' }),
     ...(data.projects.length ? [el('div', { className: 'cards' }, ...data.projects.map(projectCard))]
       : [el('p', { textContent: 'Add a website, app or game. Pick its folder, or make a new empty one, and a team of devs moves in to work on it.' })]),
-    el('div', { className: 'buttons' }, el('button', { className: 'main', textContent: 'Add a folder', onclick: choose }), el('button', { className: 'quiet', textContent: 'Get from GitHub', onclick: Changes.cloneFrom })));
+    el('div', { className: 'buttons' }, el('button', { className: 'main', textContent: 'Add a folder', onclick: choose }), el('button', { className: 'quiet', textContent: 'Get from GitHub', onclick: Changes.cloneFrom }), el('button', { className: 'quiet', textContent: 'AI setup', onclick: () => Tools.open() })));
   const stacks = el('fieldset', { className: 'engines' }), size = el('fieldset', { className: 'engines team' });
   const chooseKind = id => {
     const kind = data.kinds.find(k => k.id === id), first = kind.stacks.some(s => s.id === data.guess.stack) ? data.guess.stack : kind.stacks[0].id;
@@ -84,9 +84,12 @@ function drawWelcome() {
   const engines = el('fieldset', { className: 'engines' }, el('legend', { textContent: 'What is it?' }),
     ...data.kinds.map(k => el('label', {}, el('input', { type: 'radio', name: 'kind', value: k.id, checked: k.id === data.guess.kind, onchange: () => chooseKind(k.id) }), ` ${k.label}`)));
   chooseKind(data.guess.kind);
+  let ai = Tools.chooser();
+  // Something may have been added in AI setup meanwhile.
+  $('#editor').onclose = () => { if (!ai.part.isConnected) return; const next = Tools.chooser(); ai.part.replaceWith(next.part); ai = next; };
   box.replaceChildren(crowd, el('h1', { textContent: `Set up ${data.name}` }),
-    el('p', { textContent: 'The devs and their skills go into this project\u2019s .claude folder. Your own files are not touched. You can add or remove devs later.' }), engines, stacks, size,
-    el('div', { className: 'row' }, el('button', { className: 'main', textContent: 'Move the team in', onclick: attempt(async () => setStudio(await studio.hireTeam($('[name=kind]:checked').value, $('[name=stack]:checked').value, $('[name=size]:checked').value))) }),
+    el('p', { textContent: 'The devs and their skills go into this project\u2019s .claude folder. Your own files are not touched. You can add or remove devs later.' }), engines, stacks, size, ai.part,
+    el('div', { className: 'row' }, el('button', { className: 'main', textContent: 'Move the team in', onclick: attempt(async () => { if (ai.problem()) throw new Error(ai.problem()); const next = await studio.hireTeam($('[name=kind]:checked').value, $('[name=stack]:checked').value, $('[name=size]:checked').value); ai.keep(); setStudio(next); }) }),
       el('button', { className: 'quiet', textContent: 'All projects', onclick: goHome })));
 }
 
@@ -370,7 +373,7 @@ function onEvent(project, runner, ev) {
   }
   if (ev.type === 'result') {
     lead.result = ev;
-    if (ev.is_error) add(lead, 'bad', ev.result || (ev.errors || []).join('\n') || 'The run stopped early.');
+    if (ev.is_error) add(lead, 'bad', Tools.explain(lead, ev.result || (ev.errors || []).join('\n')) || 'The run stopped early.');
     else {
       const s = Math.round((ev.duration_ms || 0) / 1000), time = s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
       const cost = ev.turn_cost_usd ?? ev.total_cost_usd, room = Math.max(0, ...Object.values(ev.modelUsage || {}).map(m => m.contextWindow || 0));
@@ -393,7 +396,7 @@ function onEnded(project, id, { code, stopped, error, changes }) {
   const failed = d.result ? d.result.is_error : code !== 0;
   if (stopped) { add(d, 'end', 'Stopped. Changes made so far are still in the folder.'); mood(d, 'idle'); }
   else if (failed) {
-    if (!d.result) add(d, 'bad', error || `${Tools.name(Tools.of(d))} stopped without a reply.`);
+    if (!d.result) add(d, 'bad', Tools.explain(d, error) || `${Tools.name(Tools.of(d))} stopped without a reply.`);
     if (/No conversation found/i.test(error + JSON.stringify(d.result?.errors || ''))) { d.session = null; add(d, 'end', 'The old chat is gone. Send again to start a new one.'); }
     mood(d, 'error', 'Hit a problem');
   } else { mood(d, 'done', 'All done!'); Voice.finished(d); }
@@ -451,11 +454,11 @@ function edit(d) {
   const model = el('select', {}, ...[...new Set(['', ...Composer.MODELS.map(m => m[0]), 'opus', 'fable', 'sonnet', 'haiku', isNew ? '' : d.model])].map(m => el('option', { value: m, textContent: !m ? 'Same as Claude Code' : /^[a-z]+$/.test(m) && m !== 'inherit' ? `Newest ${m[0].toUpperCase()}${m.slice(1)}` : Composer.modelName(m) })));
   model.value = isNew ? '' : d.model;
   // Claude Code reads its model from the dev's file. The other tools have their own names for theirs.
-  const engine = el('select'), other = el('select'), choices = field('Model', model), otherChoices = field('Model', other), home = look.engine || Tools.first();
+  const engine = el('select'), other = el('select'), choices = field('Model', model), otherChoices = field('Model', other), home = look.engine || Tools.base();
   const showModels = async () => {
     const id = engine.value; choices.hidden = id !== 'claude'; otherChoices.hidden = id === 'claude';
     if (id === 'claude') return;
-    const fill = list => options(other, [['', `Same as ${Tools.name(id)}`], ...list], look.engine === id ? look.model : '');
+    const fill = list => options(other, [['', `Same as ${Tools.name(id)}`], ...list], (look.engine || Tools.base()) === id ? look.model || (look.engine ? '' : Tools.usual().model) : '');
     fill(Tools.models(id).models);
     if (Tools.models(id).waiting) { const r = await studio.toolModels(id).catch(() => null); if (r && engine.value === id) fill(r.models); }
   };
@@ -476,7 +479,7 @@ function edit(d) {
     if (!form.reportValidity()) return;
     const id = isNew ? title.value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) : d.id;
     try {
-      const next = await studio.saveDev({ isNew, id, description: about.value, prompt: prompt.value, model: model.value, tools: tools.value, skills: [...chosen], look: { ...look, engine: engine.value === 'claude' ? undefined : engine.value, model: engine.value === 'claude' ? undefined : other.value || undefined, nick: nick.value.trim(), title: title.value.trim() } });
+      const next = await studio.saveDev({ isNew, id, description: about.value, prompt: prompt.value, model: model.value, tools: tools.value, skills: [...chosen], look: { ...look, engine: engine.value === Tools.base() && (engine.value === 'claude' || other.value === (Tools.usual().model || '')) ? undefined : engine.value, model: engine.value === 'claude' ? undefined : other.value || undefined, nick: nick.value.trim(), title: title.value.trim() } });
       if (isNew) picked = id;
       $('#editor').close(); if (!isNew && !d.running && engine.value !== Tools.of(d)) Tools.use(d, engine.value);
       setStudio(next);
@@ -500,6 +503,8 @@ function edit(d) {
       el('button', { type: 'button', className: 'main', textContent: isNew ? 'Hire' : 'Save', onclick: save })));
   $('#editor').showModal();
 }
+
+$('#shut').onclick = () => $('#editor').close();
 
 // Yes-or-no question in the app's own style. Resolves to true only for the yes button.
 function ask(title, text, yes) {
@@ -550,7 +555,7 @@ addEventListener('beforeunload', () => Object.keys(worlds).forEach(p => remember
 if (stage) document.body.classList.add('three');
 $('#folder').onclick = $('#sign').onclick; $('#home').onclick = goHome;
 document.querySelectorAll('.menu').forEach(m => m.addEventListener('click', e => { if (e.target.closest('button')) m.hidePopover(); }));
-$('#openTools').onclick = () => Tools.open(); $('#openVoice').onclick = () => Voice.open();
+$('#openTools').onclick = $('#aiSetup').onclick = () => Tools.open(); $('#openVoice').onclick = () => Voice.open();
 $('#reset').onclick = () => stage?.reset();
 attempt(async () => {
   if (document.readyState === 'loading') await new Promise(done => addEventListener('DOMContentLoaded', done, { once: true })); // the files after this one

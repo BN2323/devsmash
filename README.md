@@ -8,7 +8,7 @@ A desktop app where each dev in a 3D cartoon studio is an AI coding agent. Run t
 
 ## Install
 
-You need at least one AI tool installed and signed in, such as [Claude Code](https://code.claude.com). If you have none, **More > AI tools and API keys** can fetch OpenCode for you.
+You need at least one AI tool installed and signed in, such as [Claude Code](https://code.claude.com). If you have none, **AI setup**, at the top of the window, can fetch OpenCode for you.
 
 - **Windows:** run `DevSmash-Setup.exe`. It adds a desktop icon. The installer is not signed, so Windows may show a "protected your PC" notice.
 - **Any system, from source:** with [Node.js](https://nodejs.org) 22.12 or newer, run `npm install`, then `npm start`. To build an installer for the computer you are on, run `npm run installer`.
@@ -18,11 +18,12 @@ You need at least one AI tool installed and signed in, such as [Claude Code](htt
 - **Add a project** and pick its folder. Say whether it is a website, mobile app, desktop app, game or something else, and choose who works on it:
   - **Small team (default):** a builder does the work, with a researcher and a reviewer to help. Uses less, and the parts fit together.
   - **Full studio:** a producer splits the work between specialists. Good for big projects with separate parts.
+- **Choose which AI** the team uses when you set a project up. The app offers your last choice next time.
 - **Switch projects** from the menu at the top left. Devs keep working in the project you left.
 - **Click any dev** to talk to them. Start with Vanna, the builder, or with Sokha, the producer, in a full studio.
 - **Attach** pictures and files, drop them on the chat, or paste a screenshot with Ctrl+V. Nothing needs saving first.
 - **Choose the AI tool** beside a dev's name, or set their usual one under **Edit**. Each tool keeps its own chat with that dev.
-- **API keys** go in **More > AI tools and API keys**. They are encrypted on your computer and used only through OpenCode. You pay the provider for what you use.
+- **API keys** go in **AI setup**. **Use it** then lets you choose a model and which devs use it, and the company is listed beside each dev's name. Keys are encrypted on your computer and used only through OpenCode. You pay the provider for what you use.
 - **Speak instead of typing** with the microphone button. Words appear as you talk, and nothing is sent until you press send. The first use downloads about 70 MB, then it works offline. **More > Voice** sets the language and can read replies aloud. Voice typing is set up for Windows.
 - **Model and effort** sit under the message box. They apply to that dev from the next message on.
 - **Send while a dev is working** to add to the job. They read it at the next step.

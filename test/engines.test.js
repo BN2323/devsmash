@@ -95,3 +95,14 @@ test('keys are stored encrypted, and only OpenCode is given them', () => {
   assert.deepEqual(split('"a b" --c d'), ['a b', '--c', 'd']);
   assert.equal(find('./codex', { PATH: bin }), null); // never from the project folder
 });
+test('the app can tell whether a tool is signed in', async () => {
+  const bin = temp(), win = process.platform === 'win32';
+  const fake = (name, words, code = 0) => fs.writeFileSync(path.join(bin, name + (win ? '.cmd' : '')), win ? `@echo ${words}\r\n@exit /b ${code}\r\n` : `#!/bin/sh\necho '${words}'\nexit ${code}\n`, { mode: 0o755 });
+  const e = createEngines({ env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH || process.env.Path}`, Path: undefined }, work: temp(), lock: {} });
+  fake('claude', '{"loggedIn": true}'); fake('codex', 'Not logged in', 1); fake('opencode', '');
+  assert.deepEqual((await Promise.all(['claude', 'codex', 'opencode'].map(e.state))).map(r => r.on), [true, false, true]);
+  fake('claude', '{"loggedIn": false}', 1); fake('codex', 'Logged in using ChatGPT');
+  assert.deepEqual((await Promise.all(['claude', 'codex'].map(e.state))).map(r => r.on), [false, true]);
+  fake('claude', 'unknown command', 1);
+  assert.equal((await e.state('claude')).on, null);
+});

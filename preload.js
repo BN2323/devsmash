@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('studio', {
   codeState: call('codeState'), codeOpen: call('codeOpen'), codeTell: call('codeTell'), codeMine: call('codeMine'), codeSuggest: call('codeSuggest'), codeAdd: call('codeAdd'), codeOutside: call('codeOutside'), codeBring: call('codeBring'),
   gitHistory: call('gitHistory'), gitFetch: call('gitFetch'), gitUndoCommit: call('gitUndoCommit'), gitRevert: call('gitRevert'), gitDiscard: call('gitDiscard'), gitMerge: call('gitMerge'),
   hub: call('hub'), hubAccount: call('hubAccount'), hubSignIn: call('hubSignIn'), hubPull: call('hubPull'), hubCreate: call('hubCreate'), hubMerge: call('hubMerge'), hubComment: call('hubComment'), hubCheckout: call('hubCheckout'), hubPublish: call('hubPublish'), hubRepos: call('hubRepos'), hubClone: call('hubClone'),
-  version: call('version'), tools: call('tools'), toolModels: call('toolModels'), toolKey: call('toolKey'), toolAdd: call('toolAdd'), toolRemove: call('toolRemove'), toolGet: call('toolGet'), toolSignIn: call('toolSignIn'),
+  version: call('version'), tools: call('tools'), toolModels: call('toolModels'), toolKey: call('toolKey'), toolState: call('toolState'), toolAdd: call('toolAdd'), toolRemove: call('toolRemove'), toolGet: call('toolGet'), toolSignIn: call('toolSignIn'),
   voiceState: call('voiceState'), voiceSetUp: call('voiceSetUp'), voiceHear: call('voiceHear'), voiceStart: call('voiceStart'), access: call('access'),
   onToolProgress: fn => { ipcRenderer.removeAllListeners('toolProgress'); ipcRenderer.on('toolProgress', (_e, done) => fn(done)); },
   onVoiceProgress: fn => { ipcRenderer.removeAllListeners('voiceProgress'); ipcRenderer.on('voiceProgress', (_e, done) => fn(done)); },

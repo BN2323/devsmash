@@ -70,7 +70,7 @@ function createEngines({ env, work, lock, progress = () => {} }) {
     const e = get(id);
     if (!e) throw new Error('That AI tool is not set up on this computer. Choose another one beside this dev\u2019s name.');
     const file = locate(e);
-    if (!file) throw new Error(`${e.name} was not found on this computer. Open More > AI tools to get it.`);
+    if (!file) throw new Error(`${e.name} was not found on this computer. Open AI setup to get it.`);
     return { ...e, file };
   };
 
@@ -152,8 +152,18 @@ function createEngines({ env, work, lock, progress = () => {} }) {
   }
   // What to type in a terminal to sign in, or to carry on with a chat.
   const typed = (id, session) => { const e = need(id), go = session ? e.resume : e.login; if (!go) return ''; const [first, ...rest] = go.split(' '), name = first === e.cmd[0] && !find(first, env) ? `"${e.file}"` : first; return [name, ...rest, ...(session ? [session] : [])].join(' '); };
-  const version = () => new Promise(done => { const f = locate(ENGINES[0]); f ? execFile(f, ['--version'], { env, shell: WIN && /\.(cmd|bat)$/i.test(f), windowsHide: true, timeout: 15000 }, (e, out) => done(e ? null : out.trim())) : done(null); });
-  return { list, start, connect, models, setKey, savedKeys: () => Object.keys(KEYS).map(id => ({ id, name: KEYS[id][0], saved: !!keys()[id] })), addTool, removeTool, getOpenCode, typed, version, name: id => get(id)?.name || 'The agent' };
+  const ask = (file, args) => new Promise(done => { const shell = WIN && /\.(cmd|bat)$/i.test(file); execFile(shell ? `"${file}"` : file, args, { env, shell, windowsHide: true, timeout: 20000 }, (e, out, err) => done({ ok: !e, out: out.trim(), text: `${out}${err}` })); });
+  const version = async () => { const f = locate(ENGINES[0]), r = f && await ask(f, ['--version']); return r?.ok ? r.out : null; };
+  // on: true when it is signed in, false when it is not, null when it could not tell.
+  async function state(id) {
+    const e = need(id);
+    if (id === 'opencode') return { on: true };
+    if (id === 'claude') { const r = await ask(e.file, ['auth', 'status']), on = /"loggedIn":\s*(true|false)/.exec(r.text)?.[1]; return { on: on ? on === 'true' : null, why: on ? '' : 'Claude Code did not say whether you are signed in.' }; }
+    if (id === 'codex') { const r = await ask(e.file, ['login', 'status']); return /not logged in/i.test(r.text) ? { on: false } : r.ok ? { on: true } : { on: null, why: 'Codex did not say whether you are signed in.' }; }
+    // The others have no such question, but they only open a chat for someone who is signed in.
+    try { await models(id, true); return { on: true }; } catch (err) { return /auth|sign(ed)?[ -]?in|log(ged)?[ -]?in|credential/i.test(err.message) ? { on: false } : { on: null, why: err.message }; }
+  }
+  return { list, state, start, connect, models, setKey, savedKeys: () => Object.keys(KEYS).map(id => ({ id, name: KEYS[id][0], saved: !!keys()[id] })), addTool, removeTool, getOpenCode, typed, version, name: id => get(id)?.name || 'The agent' };
 }
 // Installers often add themselves to PATH only for programs started later, so the usual places are looked at too.
 const places = env => WIN ? [path.join(env.LOCALAPPDATA || '', 'agy', 'bin'), path.join(env.LOCALAPPDATA || '', 'Programs', 'OpenAI', 'Codex', 'bin'), path.join(os.homedir(), '.opencode', 'bin')]

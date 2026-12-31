@@ -46,7 +46,7 @@ Section
   CreateShortcut "$DESKTOP\DevSmash.lnk" "$INSTDIR\DevSmash.exe"
   CreateShortcut "$SMPROGRAMS\DevSmash.lnk" "$INSTDIR\DevSmash.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "DevSmash"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "2.5.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "2.5.1"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\DevSmash.exe"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

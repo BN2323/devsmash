@@ -13,6 +13,7 @@
   <nav id="tools" aria-label="Project" hidden>
     <select id="projects" aria-label="Project"></select>
     <div class="switch"><button id="showStudio" aria-pressed="true">Studio</button><button id="showCode" aria-pressed="false">Code</button><button id="showChanges" aria-pressed="false">Changes</button></div>
+    <button id="aiSetup" title="Connect Claude, Codex, Gemini and others, or add an API key">AI setup</button>
     <button popovertarget="more">More</button>
     <button id="outside" hidden title="Opens this project in your normal VS Code, at the same file">Open in VS Code</button>
     <div id="more" class="menu" popover>
@@ -20,7 +21,7 @@
       <button id="folder">Open folder</button>
       <button id="extensions">Copy my VS Code extensions</button>
       <button id="reset">Reset the 3D view</button>
-      <button id="openTools">AI tools and API keys</button>
+      <button id="openTools">AI setup</button>
       <button id="openVoice">Voice</button>
       <button data-open="guide">How it works</button>
       <hr>
@@ -64,7 +65,7 @@
 <div id="devMenu" class="menu" popover></div>
 <dialog id="board" aria-label="Project tools"></dialog>
 <dialog id="ask" aria-labelledby="askText"></dialog>
-<dialog id="editor"><form method="dialog"></form></dialog>
+<dialog id="editor" tabindex="-1" autofocus><button type="button" id="shut" aria-label="Close" title="Close">&times;</button><form method="dialog"></form></dialog>
 <script src="art.js"></script>
 <script src="stage.js"></script>
 <script src="report.js"></script>
