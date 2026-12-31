@@ -15,10 +15,10 @@ You need at least one AI tool installed and signed in, such as [Claude Code](htt
 
 ## Use
 
-- **Add a project** and pick its folder. Say whether it is a website, mobile app, desktop app, game or something else, and choose who works on it:
+- **New project** makes a folder for you, with Git history if you want it. **Open a folder** adds one you already have. Say whether it is a website, mobile app, desktop app, game or something else, and choose who works on it:
   - **Small team (default):** a builder does the work, with a researcher and a reviewer to help. Uses less, and the parts fit together.
   - **Full studio:** a producer splits the work between specialists. Good for big projects with separate parts.
-- **Choose which AI** the team uses when you set a project up. The app offers your last choice next time.
+- **Choose which AI** the team uses when you set a project up, or set up a new one right there. The app offers your last choice next time.
 - **Switch projects** from the menu at the top left. Devs keep working in the project you left.
 - **Click any dev** to talk to them. Start with Vanna, the builder, or with Sokha, the producer, in a full studio.
 - **Attach** pictures and files, drop them on the chat, or paste a screenshot with Ctrl+V. Nothing needs saving first.

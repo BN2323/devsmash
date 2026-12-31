@@ -31,3 +31,13 @@ test('every team has a lead and only uses skills that ship with the app', () => 
     for (const s of STACKS[stack].install) assert.ok(has(s), s);
   }
 });
+test('a new project gets its own folder, and never lands on top of files', () => {
+  const { newFolder } = require('../project'), fs = require('node:fs'), path = require('node:path'), at = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'new '));
+  assert.equal(newFolder(at, ' My shop '), path.join(at, 'My shop'));
+  assert.equal(newFolder(at, 'My shop'), path.join(at, 'My shop')); // still empty
+  fs.writeFileSync(path.join(at, 'My shop', 'a.txt'), 'x');
+  assert.throws(() => newFolder(at, 'My shop'), /already/);
+  newFolder(at, 'ហាង');
+  for (const bad of ['', '..', '../up', 'a/b', 'a\\b', 'C:x', 'nul', 'end.']) assert.throws(() => newFolder(at, bad), undefined, bad);
+  assert.throws(() => newFolder('relative', 'x'), /where/);
+});

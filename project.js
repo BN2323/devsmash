@@ -55,4 +55,16 @@ function mermaid({ nodes, edges }) {
     ...edges.map(e => `  ${id.get(e.from)} -->${e.label ? `|"${clean(e.label)}"|` : ''} ${id.get(e.to)}`)].join('\n');
 }
 
-module.exports = { files, readDiagram, mermaid, PROMPT };
+// Makes the folder for a new project. An empty folder with that name is fine, one with files in it is not.
+function newFolder(parent, name) {
+  const clean = String(name || '').trim();
+  if (!clean) throw new Error('Give the project a name.');
+  if (clean.length > 80 || /[<>:"/\\|?*\x00-\x1f]/.test(clean) || /^\.|\.$/.test(clean) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(clean)) throw new Error('That name cannot be used for a folder. Try letters, numbers, spaces and dashes.');
+  if (!path.isAbsolute(parent || '') || !fs.existsSync(parent)) throw new Error('Choose where the project should go.');
+  const dir = path.join(parent, clean);
+  if (fs.existsSync(dir) && (!fs.statSync(dir).isDirectory() || fs.readdirSync(dir).length)) throw new Error(`There is already something called \u201c${clean}\u201d there. Choose another name, or use Open a folder.`);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+module.exports = { newFolder, files, readDiagram, mermaid, PROMPT };

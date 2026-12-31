@@ -245,6 +245,19 @@ handle('pick', async () => {
   if (!r.canceled) openProject(r.filePaths[0]);
   return studio();
 });
+const newPlace = () => { const near = projects.map(p => path.dirname(p)).find(p => fs.existsSync(p)); return near || app.getPath('documents'); };
+handle('newPlace', async from => {
+  if (!from) return newPlace();
+  const r = await dialog.showOpenDialog(win, { title: 'Where should the project go?', defaultPath: from, buttonLabel: 'Choose', properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled ? from : r.filePaths[0];
+});
+handle('newProject', async (parent, name, useGit) => {
+  const dir = map.newFolder(parent, name);
+  let note = '';
+  if (useGit) await git.init(dir).catch(e => { note = `The project was made, but Git could not be started: ${e.message}`; });
+  openProject(dir);
+  return { studio: await studio(), note };
+});
 handle('open', dir => {
   if (dir && !projects.includes(dir)) throw new Error('That project is not in your list.');
   openProject(dir || null);

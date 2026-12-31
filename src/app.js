@@ -70,8 +70,8 @@ function drawWelcome() {
   const brand = el('div', { className: 'brand' }, el('img', { src: 'logo.svg', alt: '' }), el('div', {}, 'DevSmash', el('small', { textContent: 'Your team of AI devs' })));
   if (!data.project) return box.replaceChildren(brand, crowd, el('h1', { textContent: data.projects.length ? 'Your projects' : 'What are you building?' }),
     ...(data.projects.length ? [el('div', { className: 'cards' }, ...data.projects.map(projectCard))]
-      : [el('p', { textContent: 'Add a website, app or game. Pick its folder, or make a new empty one, and a team of devs moves in to work on it.' })]),
-    el('div', { className: 'buttons' }, el('button', { className: 'main', textContent: 'Add a folder', onclick: choose }), el('button', { className: 'quiet', textContent: 'Get from GitHub', onclick: Changes.cloneFrom }), el('button', { className: 'quiet', textContent: 'AI setup', onclick: () => Tools.open() })));
+      : [el('p', { textContent: 'Start a new website, app or game, or open one you already have. A team of devs moves in to work on it.' })]),
+    el('div', { className: 'buttons' }, el('button', { className: 'main', textContent: 'New project', onclick: newProject }), el('button', { className: 'quiet', textContent: 'Open a folder', onclick: choose }), el('button', { className: 'quiet', textContent: 'Get from GitHub', onclick: Changes.cloneFrom }), el('button', { className: 'quiet', textContent: 'AI setup', onclick: () => Tools.open() })));
   const stacks = el('fieldset', { className: 'engines' }), size = el('fieldset', { className: 'engines team' });
   const chooseKind = id => {
     const kind = data.kinds.find(k => k.id === id), first = kind.stacks.some(s => s.id === data.guess.stack) ? data.guess.stack : kind.stacks[0].id;
@@ -86,7 +86,7 @@ function drawWelcome() {
   chooseKind(data.guess.kind);
   let ai = Tools.chooser();
   // Something may have been added in AI setup meanwhile.
-  $('#editor').onclose = () => { if (!ai.part.isConnected) return; const next = Tools.chooser(); ai.part.replaceWith(next.part); ai = next; };
+  $('#editor').onclose = () => { if (!ai.part.isConnected) return; const next = Tools.chooser(Tools.takeAdded() || ai.chosen()); ai.part.replaceWith(next.part); ai = next; };
   box.replaceChildren(crowd, el('h1', { textContent: `Set up ${data.name}` }),
     el('p', { textContent: 'The devs and their skills go into this project\u2019s .claude folder. Your own files are not touched. You can add or remove devs later.' }), engines, stacks, size, ai.part,
     el('div', { className: 'row' }, el('button', { className: 'main', textContent: 'Move the team in', onclick: attempt(async () => { if (ai.problem()) throw new Error(ai.problem()); const next = await studio.hireTeam($('[name=kind]:checked').value, $('[name=stack]:checked').value, $('[name=size]:checked').value); ai.keep(); setStudio(next); }) }),
@@ -520,6 +520,24 @@ function ask(title, text, yes) {
 function tell(text) { $('#notice').textContent = text; $('#notice').hidden = !text; clearTimeout(tell.t); tell.t = setTimeout(() => { $('#notice').hidden = true; }, 7000); }
 const attempt = fn => async (...a) => { try { await fn(...a); } catch (e) { tell(e.message); } };
 const choose = attempt(async () => { remember(); setStudio(await studio.pick()); });
+// Asks for a name and a place, makes the folder, then goes on to the setup screen.
+const newProject = attempt(async () => {
+  let place = await studio.newPlace();
+  const form = $('#editor form'), name = el('input', { type: 'text', placeholder: 'My shop', maxLength: 80, spellcheck: false }), where = el('small', { className: 'path' }), problem = el('span', { className: 'bad', role: 'status' });
+  const useGit = el('input', { type: 'checkbox', checked: true });
+  const draw = () => { where.textContent = `${place}${place.includes('\\') ? '\\' : '/'}${name.value.trim() || '\u2026'}`; };
+  const make = async e => {
+    const b = form.querySelector('.foot .main'); problem.textContent = ''; b.disabled = true;
+    try { remember(); const r = await studio.newProject(place, name.value, useGit.checked); $('#editor').close(); setStudio(r.studio); if (r.note) tell(r.note); } catch (err) { problem.textContent = err.message; name.focus(); } finally { b.disabled = false; }
+  };
+  name.oninput = draw; name.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); make(); } };
+  $('#editor').onclose = null;
+  form.replaceChildren(el('h2', { textContent: 'New project' }), el('label', { className: 'newname' }, 'Name', name),
+    el('div', { className: 'toolrow' }, el('span', {}, el('b', { textContent: 'Folder' }), where), el('button', { type: 'button', className: 'quiet', textContent: 'Change', onclick: attempt(async () => { place = await studio.newPlace(place); draw(); }) })),
+    el('label', { className: 'tick' }, useGit, 'Keep a history of changes with Git (recommended)'),
+    el('div', { className: 'foot' }, problem, el('button', { type: 'button', className: 'quiet', textContent: 'Cancel', onclick: () => $('#editor').close() }), el('button', { type: 'button', className: 'main', textContent: 'Next', onclick: make })));
+  draw(); $('#editor').showModal(); name.focus();
+});
 const openProject = attempt(async path => { remember(); setStudio(await studio.open(path)); });
 const goHome = () => openProject(null);
 
