@@ -18,6 +18,7 @@
     "three": "^0.188.0"
   },
   "author": "Ben",
+  "license": "MIT",
   "build": {
     "appId": "app.devsmash.desktop",
     "asar": false,
@@ -27,6 +28,7 @@
       "skills/**",
       "bridge/**",
       "licenses/**",
+      "LICENSE",
       "package.json",
       "claude-settings.json"
     ],

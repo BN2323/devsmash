@@ -10,7 +10,7 @@ A desktop app where each dev in a 3D cartoon studio is an AI coding agent. Run t
 
 You need at least one AI tool installed and signed in, such as [Claude Code](https://code.claude.com). If you have none, **AI setup**, at the top of the window, can fetch OpenCode for you.
 
-- **Windows:** run `DevSmash-Setup.exe`. It adds a desktop icon. The installer is not signed, so Windows may show a "protected your PC" notice.
+- **Windows:** download `DevSmash-Setup.exe` from [Releases](https://github.com/BN2323/devsmash/releases/latest) and run it. It adds a desktop icon. The installer is not signed, so Windows may show a "protected your PC" notice.
 - **Any system, from source:** with [Node.js](https://nodejs.org) 22.12 or newer, run `npm install`, then `npm start`. To build an installer for the computer you are on, run `npm run installer`.
 
 ## Use
@@ -95,3 +95,7 @@ Copied on 24 December 2026, with licence files added to some folders. Licences a
 Voice typing uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp), MIT, and OpenAI's Whisper models, MIT. [OpenCode](https://github.com/anomalyco/opencode) is MIT. Both are downloaded when first needed and checked before use.
 
 3D uses [Three.js](https://threejs.org), MIT. Fonts: Grandstander and Atkinson Hyperlegible, SIL Open Font License.
+
+## License
+
+DevSmash is under the [MIT License](LICENSE). The skills and fonts keep their own licences, listed above.
