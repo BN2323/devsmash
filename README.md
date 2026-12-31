@@ -4,11 +4,11 @@
 
 **Your team of AI devs.**
 
-A desktop app where each dev in a 3D cartoon studio is a Claude Code subagent. Use it for websites, apps, games or anything else that lives in a folder.
+A desktop app where each dev in a 3D cartoon studio is an AI coding agent. Run them on Claude Code, Codex, Antigravity, OpenCode and others, or on your own API keys. Use it for websites, apps, games or anything else that lives in a folder.
 
 ## Install
 
-You need Claude Code installed and signed in (run `claude` once in a terminal).
+You need at least one AI tool installed and signed in, such as [Claude Code](https://code.claude.com). If you have none, **More > AI tools and API keys** can fetch OpenCode for you.
 
 - **Windows:** run `DevSmash-Setup.exe`. It adds a desktop icon. The installer is not signed, so Windows may show a "protected your PC" notice.
 - **Any system, from source:** with [Node.js](https://nodejs.org) 22.12 or newer, run `npm install`, then `npm start`. To build an installer for the computer you are on, run `npm run installer`.
@@ -21,6 +21,9 @@ You need Claude Code installed and signed in (run `claude` once in a terminal).
 - **Switch projects** from the menu at the top left. Devs keep working in the project you left.
 - **Click any dev** to talk to them. Start with Vanna, the builder, or with Sokha, the producer, in a full studio.
 - **Attach** pictures and files, drop them on the chat, or paste a screenshot with Ctrl+V. Nothing needs saving first.
+- **Choose the AI tool** beside a dev's name, or set their usual one under **Edit**. Each tool keeps its own chat with that dev.
+- **API keys** go in **More > AI tools and API keys**. They are encrypted on your computer and used only through OpenCode. You pay the provider for what you use.
+- **Speak instead of typing** with the microphone button. Words appear as you talk, and nothing is sent until you press send. The first use downloads about 70 MB, then it works offline. **More > Voice** sets the language and can read replies aloud. Voice typing is set up for Windows.
 - **Model and effort** sit under the message box. They apply to that dev from the next message on.
 - **Send while a dev is working** to add to the job. They read it at the next step.
 - **Type `@`** to mention a project file, or `/` for a skill or command.
@@ -38,12 +41,23 @@ You need Claude Code installed and signed in (run `claude` once in a terminal).
 - **Drag** to turn the studio, **scroll** to zoom.
 - **Edit**, under the three dots, changes a dev's instructions, model, tools and skills. **Empty desk** adds a ready-made dev or one you write.
 - **What devs can do** is set for each project:
-  - **Ask first (default):** edits files in the project freely, and shows you a command before running it unless it only reads.
-  - **Run all:** never asks. It can run any command on your computer.
+  - **Smart (default):** normal commands run by themselves. The AI tool's own safety check stops risky ones or asks you. A tool without such a check asks as in Ask first.
+  - **Ask first:** edits files in the project freely, and shows you a command before running it unless it only reads. **Stop asking** on a question switches the project to Run all.
+  - **Run all:** never asks before a command, and can run any command on your computer. Devs can still ask you real questions.
   - **Edit only:** has no command tools at all.
   - **Look only:** reads and suggests a plan.
 
-Every dev uses your Claude usage. A big request runs several at once.
+Every dev uses the plan or key of the tool it runs on. A big request runs several at once.
+
+## AI tools
+
+| Tool | State |
+| --- | --- |
+| Claude Code, Codex, Antigravity, OpenCode | Tested with the real tools |
+| Gemini CLI, GitHub Copilot, Cursor, Qwen Code, Grok Build | Built on the same protocol, not tested yet |
+| Anything else that speaks the [Agent Client Protocol](https://agentclientprotocol.com) | Add it by its command |
+
+When a dev hands work to a teammate, the teammate runs on the first dev's tool. **How it works** diagrams need Claude Code.
 
 ## Where things are
 
@@ -58,7 +72,7 @@ The `.claude` folder stays out of Git: the app lists it in `.git/info/exclude`, 
 
 Attached files are copied to the app's own data folder and cleared after 30 days. The Code view keeps its editor, settings and extensions there too, apart from any VS Code you have. The editor is [VSCodium](https://github.com/VSCodium/vscodium) (MIT), the open-source build of VS Code, downloaded from its release page and checked before use. Its extensions come from [Open VSX](https://open-vsx.org), which does not carry Microsoft's own, such as Pylance and C#.
 
-A dev is Claude Code with its usual instructions plus the dev's own, in a session that stays open for 10 minutes between messages.
+A dev is the chosen AI tool with its usual instructions plus the dev's own. With Claude Code, it is a session that stays open for 10 minutes between messages.
 
 Restore points are private Git commits under `refs/studio`. The newest 40 are kept, and they never touch your branches.
 
@@ -76,5 +90,7 @@ Copied on 24 December 2026, with licence files added to some folders. Licences a
 - [obra/superpowers](https://github.com/obra/superpowers) at `522986d`, MIT: systematic-debugging, test-driven-development, verification-before-completion
 - [anthropics/skills](https://github.com/anthropics/skills) at `719bc4d`, Apache 2.0: frontend-design, webapp-testing
 - Written for this app: web-copy-seo, web-security
+
+Voice typing uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp), MIT, and OpenAI's Whisper models, MIT. [OpenCode](https://github.com/anomalyco/opencode) is MIT. Both are downloaded when first needed and checked before use.
 
 3D uses [Three.js](https://threejs.org), MIT. Fonts: Grandstander and Atkinson Hyperlegible, SIL Open Font License.

@@ -28,7 +28,7 @@ function askCard(d, q) {
   const short = String(what).split('\n')[0].slice(0, 90);
   card.append(el('b', { textContent: command ? `${d.nick} wants to run a command` : `${d.nick} wants to use ${q.tool}` }),
     ...(q.about ? [el('p', { textContent: q.about })] : []), el('pre', {}, el('code', { textContent: String(what).slice(0, 4000) })), no,
-    el('div', { className: 'foot' }, button('No', send(() => ({ allow: false, note: no.value.trim() }), () => `You said no to: ${short}`)),
+    el('div', { className: 'foot' }, Object.assign(button('Stop asking', stopAsking), { title: 'Switches this project to Run all: every command runs without asking. Change it back under the message box.' }), button('No', send(() => ({ allow: false, note: no.value.trim() }), () => `You said no to: ${short}`)),
       ...(q.always ? [button('Allow for this chat', send({ allow: true, always: true }, `Allowed for this chat: ${short}`))] : []), button('Allow', send({ allow: true }, `Allowed: ${short}`), 'main')));
   return card;
 }

@@ -22,7 +22,7 @@ const EXAMPLES = {
   'artist-2d': ['Draw the main character with idle, run and jump frames'], 'sound-designer': ['Add jump, hit and pickup sounds'],
   'backend-dev': ['Check that every request validates its input'], devops: ['Set up one command to run and one to build'], 'qa-tester': ['Try everything and report every bug you find'],
 };
-const ACCESS = [['ask', 'Ask first', 'Edits files freely, and asks before commands that could do harm'], ['full', 'Run all', 'Runs any command on your computer without asking'], ['edit', 'Edit only', 'Changes files, but cannot run or test anything'], ['look', 'Look only', 'Reads the project and suggests a plan']];
+const ACCESS = [['auto', 'Smart', 'Runs normal commands by itself. The AI tool\u2019s own safety check stops risky ones or asks you'], ['full', 'Run all', 'Never asks. Runs any command on your computer'], ['ask', 'Ask first', 'Edits files freely, and asks before each command that does more than read'], ['edit', 'Edit only', 'Changes files, but cannot run or test anything'], ['look', 'Look only', 'Reads the project and suggests a plan']];
 // A drop-down that shows a short name, with a fuller line for each choice once it is open.
 function options(select, list, value) {
   select.replaceChildren(el('button', {}, document.createElement('selectedcontent')), ...list.map(([v, name, about]) => el('option', { value: v }, el('span', {}, name, ...(about ? [el('small', { textContent: about })] : [])))));
@@ -32,7 +32,7 @@ function options(select, list, value) {
 function remember(project = data.project) {
   if (!worlds[project]) return;
   const keep = {};
-  for (const d of Object.values(worlds[project])) keep[d.id] = { log: d.log.slice(-150).map(slim), session: d.session, draft: d.draft, past: d.past, useModel: d.useModel, useEffort: d.useEffort };
+  for (const d of Object.values(worlds[project])) keep[d.id] = { log: d.log.slice(-150).map(slim), session: d.session, draft: d.draft, past: d.past, useModel: d.useModel, useEffort: d.useEffort, useEngine: d.useEngine, sessions: d.sessions };
   try { localStorage.setItem(`studio:${project}`, JSON.stringify(keep)); } catch { /* history is optional */ }
 }
 // Tool output is only kept while the app is open, because saved history has limited room.
@@ -52,7 +52,7 @@ function setStudio(next) {
   for (const id of Object.keys(devs)) if (old[id]) devs[id] = Object.assign(old[id], devs[id]);
   if (data.project) worlds[data.project] = devs;
   const team = Object.keys(devs);
-  if (data.project) options($('#access'), ACCESS, localStorage.getItem(`studio-access:${data.project}`) || 'ask');
+  if (data.project) options($('#access'), ACCESS, localStorage.getItem(`studio-access:${data.project}`) || 'auto');
   if (data.unreadable?.length) tell(`Could not read ${data.unreadable.join(', ')} in .claude/agents. Each file needs a name between --- lines at the top.`);
   if (!devs[picked]) picked = team[0] || null;
   $('#building').hidden = $('#panel').hidden = $('#tools').hidden = !team.length;
@@ -178,7 +178,7 @@ function drawPanel() {
   const d = devs[picked];
   if (!d) return;
   const item = (textContent, onclick, id = '') => el('button', { type: 'button', id, textContent, onclick });
-  $('#who').replaceChildren(svg('face', portrait(d.look)), el('div', { className: 'name' }, el('h1', { textContent: d.nick }), el('p', { textContent: d.title })),
+  $('#who').replaceChildren(svg('face', portrait(d.look)), el('div', { className: 'name' }, el('h1', { textContent: d.nick }), el('div', { className: 'under' }, el('p', { textContent: d.title }), ...[Tools.picker(d)].filter(Boolean))),
     item('New chat', () => newChat(d)), el('button', { type: 'button', ariaLabel: 'More for this dev', popoverTargetElement: $('#devMenu'), innerHTML: '<svg viewBox="0 0 20 20" aria-hidden="true"><path class="solid" d="M3 8.500h3v3H3zM8.500 8.500h3v3h-3zM14 8.500h3v3h-3z"/></svg>' }));
   $('#devMenu').replaceChildren(item(`Edit ${d.nick}`, () => edit(d)), item('Old chats', () => pastChats(d)), item(wide() ? 'Make the chat smaller' : 'Make the chat wider', () => sizePanel(wide() ? 0 : Math.round(innerWidth * .68)), 'expand'));
   $('#prompt').placeholder = d.id === 'producer' ? 'What should the team make?' : `Ask ${d.nick} directly`;
@@ -198,7 +198,7 @@ function drawPanel() {
 const panelWidth = () => $('#panel').getBoundingClientRect().width || 410;
 const wide = () => panelWidth() > 560;
 function sizePanel(px, save = true) {
-  const w = px && Math.max(340, Math.min(px, innerWidth - 300));
+  const w = px && Math.max(340, Math.min(px, innerWidth - 390));
   $('#panel').style.width = w ? `${w}px` : '';
   if (save) localStorage.setItem('studio-panel', w || '');
   if ($('#expand')) $('#expand').textContent = wide() ? 'Make the chat smaller' : 'Make the chat wider';
@@ -218,7 +218,7 @@ function setUpGrip() {
 const nodes = new WeakMap(); // log entry -> what is on screen for it
 function entry(e, d) {
   let box;
-  if (e.kind === 'said') { box = markdown(e.text); box.append(el('div', { className: 'after' }, copyButton(e.text, 'Copy message'))); }
+  if (e.kind === 'said') { box = markdown(e.text); box.append(el('div', { className: 'after' }, copyButton(e.text, 'Copy message'), Voice.readButton(e.text))); }
   else if (e.kind === 'did' && (e.cmd || e.file || e.out || e.fresh)) {
     // Closed by default. Opening one shows the command and its output, or the edit.
     box = el('details', { className: `did${e.failed ? ' failed' : ''}` }, el('summary', { textContent: e.text }), ...(e.cmd ? [codeBlock(e.cmd, 'terminal')] : []),
@@ -307,6 +307,7 @@ function describe(name, input = {}) {
     case 'Skill': return `Using the ${input.skill || ''} skill`;
     case 'WebSearch': return `Looking up ${input.query || ''}`;
     case 'WebFetch': return 'Reading a web page';
+    case 'Step': return input.label;
     default: return /^(Todo|Task)/.test(name) ? 'Planning the work' : `Using ${name}`;
   }
 }
@@ -373,7 +374,7 @@ function onEvent(project, runner, ev) {
     else {
       const s = Math.round((ev.duration_ms || 0) / 1000), time = s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
       const cost = ev.turn_cost_usd ?? ev.total_cost_usd, room = Math.max(0, ...Object.values(ev.modelUsage || {}).map(m => m.contextWindow || 0));
-      add(lead, 'end', [`Done in ${time}`, Composer.modelName(lead.ran), cost ? `$${cost.toFixed(2)}` : ''].filter(Boolean).join(', ') + (room && lead.used > room * .6 ? `. This chat\u2019s memory is ${Math.min(100, Math.round(lead.used / room * 100))}% full. A new chat is faster and uses less.` : ''));
+      add(lead, 'end', [`Done in ${time}`, Composer.modelName(lead.ran, Tools.of(lead)), cost ? `$${cost.toFixed(2)}` : ''].filter(Boolean).join(', ') + (room && lead.used > room * .6 ? `. This chat\u2019s memory is ${Math.min(100, Math.round(lead.used / room * 100))}% full. A new chat is faster and uses less.` : ''));
     }
   }
 }
@@ -392,10 +393,10 @@ function onEnded(project, id, { code, stopped, error, changes }) {
   const failed = d.result ? d.result.is_error : code !== 0;
   if (stopped) { add(d, 'end', 'Stopped. Changes made so far are still in the folder.'); mood(d, 'idle'); }
   else if (failed) {
-    if (!d.result) add(d, 'bad', error || 'Claude Code stopped without a reply.');
+    if (!d.result) add(d, 'bad', error || `${Tools.name(Tools.of(d))} stopped without a reply.`);
     if (/No conversation found/i.test(error + JSON.stringify(d.result?.errors || ''))) { d.session = null; add(d, 'end', 'The old chat is gone. Send again to start a new one.'); }
     mood(d, 'error', 'Hit a problem');
-  } else mood(d, 'done', 'All done!');
+  } else { mood(d, 'done', 'All done!'); Voice.finished(d); }
   if (changes?.count) add(d, 'changes', `${changes.count} file${changes.count > 1 ? 's' : ''} changed`, changes);
   remember(project);
   if (project === data.project) Panels.badge();
@@ -403,13 +404,14 @@ function onEnded(project, id, { code, stopped, error, changes }) {
 
 async function sendPrompt() {
   const d = devs[picked], text = $('#prompt').value.trim();
+  if (Voice.on()) return Voice.stop().then(sendPrompt); // the last words are still on their way
   if (!d || (!d.running && bossOf(d)) || (!text && !d.tray?.length)) return;
   const items = Composer.take(), pics = items.filter(i => i.picture), first = !d.running;
   setPrompt('');
   const sent = add(d, 'me', [text, ...items.filter(i => !i.picture).map(i => `Attached: ${i.name}`)].filter(Boolean).join('\n') || 'Look at this', { pics: pics.map(i => i.thumb) });
   if (first) { d.running = true; d.result = null; mood(d, 'working', 'Reading your message'); }
   try {
-    await studio.run({ id: d.id, prompt: text, access: $('#access').value, sessionId: d.session, model: d.useModel, effort: d.useEffort,
+    await studio.run({ id: d.id, prompt: text, access: $('#access').value, sessionId: d.session, engine: Tools.of(d), model: d.useModel || Tools.own(d), effort: d.useEffort,
       images: pics.map(i => ({ type: i.url.slice(5, i.url.indexOf(';')), data: i.url.slice(i.url.indexOf(',') + 1) })), attached: items.map(i => i.path) });
   } catch (e) {
     // Nothing was sent, so the message goes back into the box.
@@ -420,10 +422,10 @@ async function sendPrompt() {
 }
 
 // ---- Past chats ----
-function shelve(d) { if (d.session && d.log.length) d.past = [{ session: d.session, when: Date.now(), title: (d.log.find(e => e.kind === 'me')?.text || 'Chat').slice(0, 90), log: d.log.slice(-60).map(slim) }, ...(d.past || []).filter(p => p.session !== d.session)].slice(0, 8); }
+function shelve(d) { if (d.session && d.log.length) d.past = [{ session: d.session, engine: Tools.of(d), when: Date.now(), title: (d.log.find(e => e.kind === 'me')?.text || 'Chat').slice(0, 90), log: d.log.slice(-60).map(slim) }, ...(d.past || []).filter(p => p.session !== d.session)].slice(0, 8); }
 function newChat(d) {
   if (d.running || bossOf(d)) return tell('Stop this dev first.');
-  shelve(d); d.log = []; d.session = null; live(d, '');
+  shelve(d); d.log = []; d.session = null; d.sessions = {}; live(d, '');
   if (d.state !== 'working') mood(d, 'idle');
   remember(); drawPanel(); $('#prompt').focus();
 }
@@ -432,9 +434,9 @@ function pastChats(d) {
   box.onclose = null;
   box.replaceChildren(el('h2', { id: 'askText', textContent: `Chats with ${d.nick}` }), ...(d.past?.length ? [el('div', { className: 'picks' }, ...d.past.map(p => el('button', { type: 'button', onclick: () => {
     if (d.running || bossOf(d)) { close(); return tell('Stop this dev first.'); }
-    shelve(d); d.past = d.past.filter(x => x.session !== p.session); d.session = p.session; d.log = p.log; close(); remember(); drawPanel();
+    shelve(d); d.past = d.past.filter(x => x.session !== p.session); const tool = p.engine || 'claude'; if (tool !== Tools.of(d)) { d.useEngine = tool; d.useModel = d.useEffort = ''; } d.sessions = {}; d.session = p.session; d.log = p.log; close(); remember(); drawPanel();
   } }, el('span', { textContent: p.title }), el('small', { textContent: new Date(p.when).toLocaleString() }))))] : [el('p', { textContent: 'Older chats appear here after you press New chat.' })]),
-  el('div', { className: 'foot' }, el('button', { type: 'button', className: 'quiet', textContent: 'Continue this chat in a terminal', disabled: !d.session || d.running, onclick: attempt(async () => { await studio.terminal(d.session); close(); }) }), el('button', { type: 'button', className: 'main', textContent: 'Close', onclick: close })));
+  el('div', { className: 'foot' }, el('button', { type: 'button', className: 'quiet', textContent: 'Continue this chat in a terminal', disabled: !d.session || d.running, onclick: attempt(async () => { await studio.terminal(d.session, Tools.of(d)); close(); }) }), el('button', { type: 'button', className: 'main', textContent: 'Close', onclick: close })));
   box.showModal();
 }
 
@@ -448,6 +450,17 @@ function edit(d) {
   const prompt = el('textarea', { rows: 8, value: isNew ? '' : d.prompt, required: true, placeholder: 'You are the narrative writer. You own…' });
   const model = el('select', {}, ...[...new Set(['', ...Composer.MODELS.map(m => m[0]), 'opus', 'fable', 'sonnet', 'haiku', isNew ? '' : d.model])].map(m => el('option', { value: m, textContent: !m ? 'Same as Claude Code' : /^[a-z]+$/.test(m) && m !== 'inherit' ? `Newest ${m[0].toUpperCase()}${m.slice(1)}` : Composer.modelName(m) })));
   model.value = isNew ? '' : d.model;
+  // Claude Code reads its model from the dev's file. The other tools have their own names for theirs.
+  const engine = el('select'), other = el('select'), choices = field('Model', model), otherChoices = field('Model', other), home = look.engine || Tools.first();
+  const showModels = async () => {
+    const id = engine.value; choices.hidden = id !== 'claude'; otherChoices.hidden = id === 'claude';
+    if (id === 'claude') return;
+    const fill = list => options(other, [['', `Same as ${Tools.name(id)}`], ...list], look.engine === id ? look.model : '');
+    fill(Tools.models(id).models);
+    if (Tools.models(id).waiting) { const r = await studio.toolModels(id).catch(() => null); if (r && engine.value === id) fill(r.models); }
+  };
+  options(engine, [...Tools.ready(), ...(Tools.ready().some(t => t.id === home) ? [] : [{ id: home, name: Tools.name(home) }])].map(t => [t.id, t.name]), home);
+  engine.onchange = showModels; showModels();
   const tools = el('input', { type: 'text', value: isNew ? '' : d.tools, placeholder: 'All tools' });
   const chosen = new Set(isNew ? [] : d.skills), list = el('div', { id: 'skillList' }), search = el('input', { type: 'search', placeholder: 'Search skills', ariaLabel: 'Search skills' });
   const count = el('span', { className: 'hint' });
@@ -463,9 +476,10 @@ function edit(d) {
     if (!form.reportValidity()) return;
     const id = isNew ? title.value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) : d.id;
     try {
-      const next = await studio.saveDev({ isNew, id, description: about.value, prompt: prompt.value, model: model.value, tools: tools.value, skills: [...chosen], look: { ...look, nick: nick.value.trim(), title: title.value.trim() } });
+      const next = await studio.saveDev({ isNew, id, description: about.value, prompt: prompt.value, model: model.value, tools: tools.value, skills: [...chosen], look: { ...look, engine: engine.value === 'claude' ? undefined : engine.value, model: engine.value === 'claude' ? undefined : other.value || undefined, nick: nick.value.trim(), title: title.value.trim() } });
       if (isNew) picked = id;
-      $('#editor').close(); setStudio(next);
+      $('#editor').close(); if (!isNew && !d.running && engine.value !== Tools.of(d)) Tools.use(d, engine.value);
+      setStudio(next);
     } catch (e) { problem.textContent = e.message; }
   };
   const remove = async () => {
@@ -479,7 +493,7 @@ function edit(d) {
     el('div', { className: 'top' }, face, el('div', {}, el('h2', { textContent: isNew ? 'Hire a dev' : `Edit ${d.nick}` }),
       el('button', { type: 'button', className: 'quiet', style: 'margin-top:8px', textContent: 'Try another look', onclick: () => { look = { ...randomLook(), room: look.room }; face.innerHTML = portrait(look); } }))),
     ...ready, el('div', { className: 'fields' }, field('Name', nick), field('Role', title), field('When to use them', about, 'The other devs read this to decide who gets a task.', true),
-      field('Instructions', prompt, '', true), field('Model', model), field('Tools', tools, 'Leave empty for all. Read, Glob, Grep makes them read-only.'),
+      field('Instructions', prompt, '', true), field('Runs on', engine, 'Used when you talk to them. A task from another dev runs on that dev\u2019s tool.'), choices, otherChoices, field('Tools', tools, 'Leave empty for all. Read, Glob, Grep makes them read-only.'),
       el('div', { className: 'full' }, el('b', { textContent: 'Skills' }), count, el('div', {}, search), list)),
     el('div', { className: 'foot' }, problem, ...(isNew ? [] : [el('button', { type: 'button', className: 'quiet', textContent: 'Let go', onclick: remove })]),
       el('button', { type: 'button', className: 'quiet', textContent: 'Cancel', onclick: () => $('#editor').close() }),
@@ -517,21 +531,31 @@ let warmed = '';
 function warmUp() {
   const d = devs[picked];
   if (!d || d.running || bossOf(d) || !$('#prompt').value.trim()) return;
-  const o = { id: d.id, access: $('#access').value, sessionId: d.session, model: d.useModel, effort: d.useEffort }, key = JSON.stringify([data.project, o, Math.floor(Date.now() / 180000)]);
+  const o = { id: d.id, access: $('#access').value, sessionId: d.session, engine: Tools.of(d), model: d.useModel || Tools.own(d), effort: d.useEffort }, key = JSON.stringify([data.project, o, Math.floor(Date.now() / 180000)]);
   if (key !== warmed) { warmed = key; studio.warm(o).catch(() => {}); }
 }
 $('#stop').onclick = attempt(() => { const d = devs[picked]; return studio.stop(d.running ? d.id : (bossOf(d) || d).id); });
 $('#sign').onclick = attempt(() => studio.openFolder());
 $('#projects').onchange = e => openProject(e.target.value);
 $('#projects').onfocus = drawSwitcher;
-$('#access').onchange = () => { if (data.project) localStorage.setItem(`studio-access:${data.project}`, $('#access').value); };
+$('#access').onchange = attempt(async () => {
+  if (!data.project) return;
+  const access = $('#access').value;
+  localStorage.setItem(`studio-access:${data.project}`, access);
+  await studio.access(access);
+  if (access !== 'full' && Object.values(devs).some(d => d.running)) tell('Devs who are working now change over with your next message.');
+});
+function stopAsking() { $('#access').value = 'full'; $('#access').onchange(); }
 addEventListener('beforeunload', () => Object.keys(worlds).forEach(p => remember(p)));
 if (stage) document.body.classList.add('three');
 $('#folder').onclick = $('#sign').onclick; $('#home').onclick = goHome;
 document.querySelectorAll('.menu').forEach(m => m.addEventListener('click', e => { if (e.target.closest('button')) m.hidePopover(); }));
+$('#openTools').onclick = () => Tools.open(); $('#openVoice').onclick = () => Voice.open();
 $('#reset').onclick = () => stage?.reset();
 attempt(async () => {
+  if (document.readyState === 'loading') await new Promise(done => addEventListener('DOMContentLoaded', done, { once: true })); // the files after this one
   await Promise.all([document.fonts.load('800 110px Grandstander'), document.fonts.load('400 15px Atkinson')]); // the 3D sign is painted with it
+  await Tools.load().catch(e => console.warn('No tool list:', e.message));
   setStudio(await studio.load());
-  if (!await studio.version()) { tell('Claude Code was not found on this computer. Install it, sign in once with “claude” in a terminal, then restart this app.'); clearTimeout(tell.t); }
+  if (!Tools.ready().length) { tell('No AI tool was found on this computer. Install Claude Code, Codex or Antigravity, sign in once, then restart this app.'); clearTimeout(tell.t); }
 })();

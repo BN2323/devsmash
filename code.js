@@ -1,14 +1,14 @@
 // Shows a full code editor inside the app. It is VSCodium, the open-source (MIT) build of VS Code, so nobody needs VS Code installed.
 // Microsoft's own server part may not be shipped with other people's apps, which is why it is not used.
 const { spawn, spawnSync, execFile } = require('child_process');
-const { randomBytes, createHash } = require('crypto');
-const { pipeline } = require('stream/promises');
+const { randomBytes } = require('crypto');
 const { pathToFileURL } = require('url');
 const fs = require('fs');
 const http = require('http');
 const net = require('net');
 const os = require('os');
 const path = require('path');
+const { fetchFile, unpack } = require('./download');
 
 const WIN = process.platform === 'win32';
 const HOST = '127.0.0.1';
@@ -73,31 +73,12 @@ function createCode({ env, work, progress = () => {} }) {
   const editor = path.join(home, `editor-${VERSION}`), main = path.join(editor, 'out', 'server-main.js');
   const ready = () => fs.existsSync(main);
   async function install() {
-    const b = build(), file = path.join(home, 'download.tar.gz'), staging = `${editor}.part`;
-    fs.mkdirSync(home, { recursive: true });
-    const { bavail, bsize } = fs.statfsSync(home), left = bavail * bsize;
-    if (left < NEEDS) throw new Error(`Your disk is almost full. The code editor needs about 0.6 GB free here and there is ${(left / 1e9).toFixed(1)} GB. Free some space, then try again.`);
+    const b = build(), file = path.join(home, 'download.tar.gz'), staging = `${editor}.part`, name = 'The code editor';
     try {
-      const res = await fetch(b.url).catch(() => null);
-      if (!res?.ok) throw new Error('The code editor could not be downloaded. Check your internet connection, then try again.');
-      const total = Number(res.headers.get('content-length')) || 0, hash = createHash('sha256'), out = fs.createWriteStream(file);
-      let got = 0, shown = -1;
-      try {
-        await pipeline(res.body, async function* (chunks) {
-          for await (const c of chunks) {
-            hash.update(c); got += c.length;
-            const now = total ? Math.floor(got / total * 100) : 0;
-            if (now !== shown) progress(shown = now);
-            yield c;
-          }
-        }, out);
-      } catch { throw new Error('The download stopped part of the way. Check your internet connection, then try again.'); }
-      if (hash.digest('hex') !== b.sha256) throw new Error('The download was damaged, so it was deleted. Try again.');
-      progress(100);
+      await fetchFile({ ...b, file, name, needs: NEEDS, progress });
       fs.rmSync(staging, { recursive: true, force: true });
       fs.mkdirSync(staging);
-      await new Promise((done, fail) => execFile(WIN ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar', ['-xzf', file, '-C', staging], { windowsHide: true },
-        e => e ? fail(new Error('The code editor could not be unpacked. Check that your disk has space, then try again.')) : done()));
+      await unpack(file, staging, name);
       const inner = fs.existsSync(path.join(staging, 'out')) ? staging : path.join(staging, fs.readdirSync(staging)[0]);
       fs.renameSync(inner, editor);
     } finally { fs.rmSync(file, { force: true }); fs.rmSync(staging, { recursive: true, force: true }); }

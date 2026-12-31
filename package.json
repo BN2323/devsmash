@@ -1,8 +1,8 @@
 {
   "name": "devsmash",
   "productName": "DevSmash",
-  "version": "2.4.0",
-  "description": "Your team of AI devs: a 3D studio where every dev is a Claude Code subagent",
+  "version": "2.5.0",
+  "description": "Your team of AI devs: a 3D studio where every dev is an AI coding agent",
   "main": "main.js",
   "private": true,
   "scripts": {

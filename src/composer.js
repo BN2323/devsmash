@@ -3,7 +3,7 @@ const Composer = (() => {
   const box = $('#prompt'), tray = $('#attached'), menu = $('#suggest'), panel = $('#panel');
   const MODELS = [['claude-opus-5-6', 'Opus 5.6'], ['claude-fable-5-2', 'Fable 5.2'], ['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-haiku-5-5', 'Haiku 5.5', 'Fastest, and uses the least']];
   const EFFORT = [['', 'Auto', 'Lets the model decide'], ['low', 'Low', 'Fastest, for small jobs'], ['medium', 'Medium', 'Everyday work'], ['high', 'High', 'Thinks longer'], ['xhigh', 'Extra', 'For hard problems'], ['max', 'Max', 'Slowest, and uses the most']];
-  const modelName = id => MODELS.find(m => id?.startsWith(m[0]))?.[1] || String(id || '').replace(/^claude-/, '') || 'Claude Code\u2019s choice';
+  const modelName = (id, tool = 'claude') => tool !== 'claude' ? Tools.modelName(tool, id) : MODELS.find(m => id?.startsWith(m[0]))?.[1] || String(id || '').replace(/^claude-/, '') || 'Claude Code\u2019s choice';
   const dev = () => devs[picked];
   const items = () => (dev() ? dev().tray ||= [] : []);
 
@@ -43,9 +43,13 @@ const Composer = (() => {
       el('button', { type: 'button', ariaLabel: `Remove ${i.name}`, textContent: '\u00d7', onclick: () => { list.splice(list.indexOf(i), 1); draw(); } }))));
     const d = dev();
     if (!d) return;
-    const own = d.model && d.model !== 'inherit' ? (MODELS.find(m => m[0].includes(d.model))?.[1] || d.model) : '';
-    options($('#model'), [['', own || 'Default model', own ? `${d.nick}\u2019s usual model` : 'The model Claude Code is set to'], ...MODELS], d.useModel);
-    options($('#effort'), EFFORT, d.useEffort);
+    const tool = Tools.of(d), has = Tools.models(tool), usual = tool === 'claude' ? d.model : Tools.own(d);
+    const own = usual && usual !== 'inherit' ? (tool === 'claude' ? MODELS.find(m => m[0].includes(usual))?.[1] || usual : modelName(usual, tool)) : '';
+    const names = has.waiting && d.useModel ? [[d.useModel, d.useModel]] : has.models;
+    options($('#model'), [['', own || 'Default model', own ? `${d.nick}\u2019s usual model` : has.problem || (has.waiting ? 'Getting the list of models' : `The model ${Tools.name(tool)} is set to`)], ...names], d.useModel);
+    const levels = has.efforts && EFFORT.filter(e => !e[0] || has.efforts.includes(e[0]));
+    options($('#effort'), levels || EFFORT, d.useEffort);
+    $('#effort').hidden = levels?.length === 1;
   }
 
   // ---- @files and /commands ----

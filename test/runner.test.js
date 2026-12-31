@@ -128,3 +128,16 @@ test('the editor only opens files that are in the project', () => {
   assert.equal(code.allowed('http://127.0.0.1:80/'), false);
   if (process.platform === 'win32') assert.equal(urlPath('C:\\My Work\\a'), '/c:/My Work/a');
 });
+test('switching to Run all in the middle of a job answers what is waiting, and nothing more is asked', async t => {
+  const use = (tool, input) => ({ id: 'b', prompt: `use~${tool}~${JSON.stringify(input)}`, access: 'ask' });
+  const s = studio(), q = studio(), f = studio();
+  t.after(() => [s, q, f].forEach(x => x.r.stopAll()));
+  await Promise.all([s.r.run(s.dir, use('Bash', { command: 'npm test' })), q.r.run(q.dir, use('AskUserQuestion', { questions: [] })), f.r.run(f.dir, { ...use('mcp__x__y', {}), access: 'full' })]);
+  await Promise.all([s.next('asked'), q.next('asked')]);
+  s.r.setAccess(s.dir, 'full'); q.r.setAccess(q.dir, 'full');
+  await Promise.all([s.next('ended'), f.next('ended')]);
+  assert.equal((await s.next('asked', 2)).gone, true);
+  assert.equal(JSON.parse(s.said()[0]).behavior, 'allow');
+  assert.ok(!f.seen.some(e => e.kind === 'asked')); // Run all never asks, whatever the tool is
+  assert.equal(q.seen.filter(e => e.kind === 'asked').length, 1); // a real question still waits for you
+});

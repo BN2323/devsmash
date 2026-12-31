@@ -1,5 +1,5 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell, Notification, clipboard, session } = require('electron');
-const { spawn, execFile } = require('child_process');
+const { app, safeStorage, BrowserWindow, Menu, ipcMain, dialog, shell, Notification, clipboard, session } = require('electron');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -8,6 +8,8 @@ const git = require('./git');
 const map = require('./project');
 const { createRunner, DRAWING } = require('./runner');
 const { createCode } = require('./code');
+const { createEngines, places } = require('./engines');
+const { createVoice } = require('./voice');
 const { createGitHub, repoOf } = require('./github');
 const github = createGitHub();
 const { KINDS, STACKS, PEOPLE, SMALL, RULES, person, teamFor } = require('./roster');
@@ -27,6 +29,10 @@ const env = { ...process.env, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' };
 const PATH_KEY = Object.keys(env).find(k => k.toUpperCase() === 'PATH') || 'PATH';
 env[PATH_KEY] = [env[PATH_KEY], path.join(os.homedir(), '.local', 'bin'),
   ...(WIN ? [path.join(env.APPDATA || '', 'npm')] : ['/opt/homebrew/bin', '/usr/local/bin'])].join(path.delimiter);
+
+// Windows looks in the current folder first, which here is the project. A downloaded project must not be able to stand in for an AI tool.
+env.NoDefaultCurrentDirectoryInExePath = '1';
+env[PATH_KEY] = [env[PATH_KEY], ...places(env)].join(path.delimiter);
 
 const configFile = () => path.join(app.getPath('userData'), 'config.json');
 const readJson = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fallback; } };
@@ -180,7 +186,10 @@ function saveDev(d) {
 
 const send = (...a) => win && !win.isDestroyed() && win.webContents.send(...a);
 
+const engines = createEngines({ env, work: app.getPath('userData'), lock: safeStorage, progress: done => send('toolProgress', done) });
+const voice = createVoice({ work: app.getPath('userData'), progress: done => send('voiceProgress', done) });
 const runner = createRunner({
+  engines,
   env, work: app.getPath('userData'), send,
   settings: path.join(__dirname, 'claude-settings.json'), // turns off Claude's name in commits and pull requests
   findAgent: (dir, id) => agentFiles(dir).find(a => a.id === id),
@@ -196,6 +205,7 @@ const code = createCode({ env: process.env, work: app.getPath('userData'), progr
 const diagramFile = dir => path.join(dir, '.claude', 'studio-diagram.json');
 function drawDiagram() {
   const dir = project, key = runKey(dir, DRAWING);
+  if (!engines.list()[0].found) throw new Error('Drawing the diagram needs Claude Code, which was not found on this computer.');
   if (running.has(key)) throw new Error('The diagram is already being drawn.');
   const child = runner.start(['-p', '--model', 'sonnet', '--tools', 'Read,Glob,Grep', '--strict-mcp-config', '--no-session-persistence', '--output-format', 'json'], dir);
   const job = { child };
@@ -260,16 +270,28 @@ handle('removeDev', async id => {
 handle('run', o => runner.run(project, o));
 handle('warm', o => runner.warm(project, o));
 handle('answer', (dir, dev, id, a) => runner.answer(dir, dev, id, a));
+handle('access', access => runner.setAccess(project, access));
 handle('attach', (name, data) => runner.attach(name, data));
 handle('openLink', url => { if (!/^https?:$/.test(new URL(url).protocol)) throw new Error('Only web links can be opened.'); return shell.openExternal(url); });
-handle('terminal', session => {
-  const go = /^[0-9a-f-]{36}$/i.test(session || '') ? `claude --resume ${session}` : '';
-  const child = WIN ? spawn(`start "DevSmash" cmd /k ${go}`, { cwd: project, env, shell: true, detached: true, stdio: 'ignore' })
-    : process.platform === 'darwin' ? spawn('open', ['-a', 'Terminal', project], { detached: true, stdio: 'ignore' })
-    : spawn('x-terminal-emulator', go ? ['-e', 'sh', '-c', go] : [], { cwd: project, env, detached: true, stdio: 'ignore' });
+function terminal(go) {
+  const child = WIN ? spawn(`start "DevSmash" cmd /k ${go.startsWith('"') ? `"${go}"` : go}`, { cwd: home(), env, shell: true, detached: true, stdio: 'ignore' })
+    : process.platform === 'darwin' ? spawn('open', ['-a', 'Terminal', home()], { detached: true, stdio: 'ignore' })
+    : spawn('x-terminal-emulator', go ? ['-e', 'sh', '-c', go] : [], { cwd: home(), env, detached: true, stdio: 'ignore' });
   child.on('error', () => {});
   child.unref();
-});
+}
+handle('terminal', (session, engine) => terminal(/^[\w-]{8,80}$/.test(session || '') ? engines.typed(engine || 'claude', session) : ''));
+handle('toolSignIn', id => terminal(engines.typed(id)));
+handle('tools', () => ({ list: engines.list(), keys: engines.savedKeys() }));
+handle('toolModels', (id, fresh) => engines.models(id, fresh));
+handle('toolKey', (id, value) => engines.setKey(id, value));
+handle('toolAdd', (name, command) => engines.addTool(name, command));
+handle('toolRemove', id => { if (running.size) throw new Error('Wait for the devs to finish first.'); engines.removeTool(id); });
+handle('toolGet', () => engines.getOpenCode());
+handle('voiceState', model => voice.state(model));
+handle('voiceSetUp', model => voice.setUp(model));
+handle('voiceStart', model => voice.start(model));
+handle('voiceHear', (sound, how) => voice.hear(sound, how));
 handle('codeState', () => ({ ready: code.ready(), vscode: code.hasVsCode() }));
 handle('codeSuggest', async () => code.suggest((await map.files(project)).files));
 handle('codeAdd', ids => code.add(ids));
@@ -337,8 +359,7 @@ handle('gitConnect', url => git.connect(project, url));
 handle('gitPush', () => git.push(project));
 handle('gitPull', whenFree(() => git.pull(project)));
 handle('undo', whenFree((before, after, force) => git.undo(project, before, after, force, f => shell.trashItem(f))));
-handle('version', () => new Promise(done => execFile('claude', ['--version'], { env, shell: WIN, timeout: 15000 },
-  (e, out) => done(e ? null : out.trim()))));
+handle('version', () => engines.version());
 
 // Two copies would overwrite each other's project list.
 if (!app.requestSingleInstanceLock()) app.exit(0);
@@ -377,5 +398,5 @@ app.whenReady().then(() => {
   });
   win.loadFile('src/index.html');
 });
-app.on('before-quit', () => { runner.stopAll(); code.stop(); });
+app.on('before-quit', () => { runner.stopAll(); voice.stop(); code.stop(); });
 app.on('window-all-closed', () => app.quit());
